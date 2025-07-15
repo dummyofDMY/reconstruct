@@ -4,12 +4,9 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 from mpl_toolkits.mplot3d import Axes3D
-import tool
-import os
-import tqdm
-import cv2
+import tool, cv2, os, tqdm
 
-MEM_BOUND = 2 * 2**30  # 限制数据内存占用为2G
+MEM_BOUND = 100 * 2**20  # 限制数据内存占用为2G
 BYTE2M = 2**20
 DS_STEP = 0.8
 
@@ -78,21 +75,20 @@ if __name__ == "__main__":
         now_depth = cv2.imread(os.path.join(data_path, 'depth' + str(i).zfill(6) + '.png'), cv2.IMREAD_UNCHANGED)
         now_depth = now_depth / png_depth_scale
         now_points, now_color = tool.image2clound(now_depth, now_im, F, poses[i])
-        now_size = now_points.nbytes + now_color.nbytes
-        # 防止爆内存，限制点云大小
-        if total_size + now_size > MEM_BOUND:
-            points, colors = tool.ds_point_ratio(points, colors, DS_STEP)
-            total_size *= DS_STEP
-            down_rate_acc *= DS_STEP
-            now_points, now_color = tool.ds_point_ratio(now_points, now_color, down_rate_acc)
-            now_size *= down_rate_acc
+        # 这里需要保证每帧降采样率一样
+        now_points, now_color = tool.ds_point_ratio(now_points, now_color, down_rate_acc)
         points.append(now_points)
         colors.append(now_color)
-        total_size += now_size
+
+        # 防止爆内存，限制点云大小
+        total_size = sum([pt.nbytes for pt in points]) + sum([cl.nbytes for cl in colors])
+        if total_size > MEM_BOUND:
+            points, colors = tool.ds_point_ratio(points, colors, DS_STEP)
+            down_rate_acc *= DS_STEP
 
     points = np.vstack(points)
     colors = np.vstack(colors)
-    tool.visualize_with_color(points, colors)
+    # tool.visualize_with_color(points, colors)
     out = np.hstack((points, colors))
     out_path = os.path.join(ROOT, 'output', 'glob_point_color.npy')
     np.save(out_path, out)
