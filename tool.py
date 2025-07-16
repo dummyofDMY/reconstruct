@@ -4,7 +4,28 @@ import cv2
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 from mpl_toolkits.mplot3d import Axes3D
+from sklearn.cluster import DBSCAN
 
+def remove_outliers(points, esp=0.1, neighbour_num=10, small_th=0.05):
+    """
+    使用 DBSCAN去除点云中的小目标
+    points: 点云数据，形状为 (N, 3) 的 numpy 数组
+    esp: 判定为邻居的距离
+    neighbour_num: 聚类的点数需要达到这个数才不会被判定为噪点
+    small_th: 簇低于这个阈值会被判断为噪点
+    return: 有效点的掩模
+    """
+    point_num = points.shape[0]
+    dbscan = DBSCAN(eps=esp, min_samples=neighbour_num, n_jobs=-1)
+    clusters = dbscan.fit_predict(points)
+    unique_elements, counts_elements = np.unique(clusters, return_counts=True)
+    for label, count in zip(unique_elements, counts_elements):
+        if label == -1:
+            continue
+        if count < point_num * small_th:
+            clusters[clusters == label] = -1
+
+    return clusters > -1
 
 def update(frame, axes, poses, axis_length=1):
     # 清除当前帧
