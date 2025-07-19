@@ -19,10 +19,11 @@ ESP = 0.1
 NEIGHBOUR_TH = 10
 SMALL_TH = 0.1
 TREE_DEPTH = 12
-WORKER_NUM = 2
+WORKER_NUM = 6
 NN_NUM_NORMAL = 30
 NN_NUM_NORMAL2 = 10
 RADIUS_NORMAL = 0.1
+POINTS_LINIT = 5e4
 
 ROOT = os.path.dirname(__file__)
 
@@ -95,7 +96,9 @@ def get_segmatic_cloud(model:YOLO, image:np.ndarray, depth:np.ndarray, F:np.ndar
 
         class_num = results[0].boxes.cls.int()[mask_index].item()
         refined_mask = np.zeros_like(depth, dtype=np.bool_)
-        refined_mask[now_xyxy[1]:now_xyxy[3], now_xyxy[0]:now_xyxy[2]] = refined_mask_roi[:, :, np.newaxis]
+        refined_mask[now_xyxy[1]:now_xyxy[3], now_xyxy[0]:now_xyxy[2]] = refined_mask_roi[:, :]
+        if np.sum(refined_mask) < 100:
+            continue
         now_points = tool.depth2cloud(depth, F, T, refined_mask)
 
         # 去除小目标
@@ -146,16 +149,16 @@ if __name__ == "__main__":
 
     for fram_index in tqdm.tqdm(range(data_num), desc=f'montage'):
 
-        # if fram_index < 1900:
+        # if fram_index < 99:
         #     continue
         
-        if fram_index > 5:
-            break
+        # if fram_index > 5:
+        #     break
 
         now_im = cv2.imread(os.path.join(data_path, 'frame' + str(fram_index).zfill(6) + '.jpg'))
         now_depth = cv2.imread(os.path.join(data_path, 'depth' + str(fram_index).zfill(6) + '.png'), cv2.IMREAD_UNCHANGED)
         now_depth = now_depth / png_depth_scale
-        now_points = get_segmatic_cloud(model, now_im,now_depth, F, poses[fram_index])
+        now_points = get_segmatic_cloud(model, now_im, now_depth, F, poses[fram_index])
         # 这里需要保证每帧降采样率一样
         now_points = tool.ds_point_ratio(now_points, down_rate_acc)
         points.append(now_points)
@@ -170,7 +173,7 @@ if __name__ == "__main__":
     print('all points has been loaded')
     names = model.names
     del model
-    tool.visualize(points[:, :3], points[:, 3])
+    # tool.visualize(points[:, :3], points[:, 3])
     
     # out_path = os.path.join(ROOT, 'output', 'glob_point_color.npy')
     # np.save(out_path, points)
@@ -182,6 +185,11 @@ if __name__ == "__main__":
     shutil.rmtree(out_path, ignore_errors=True)
     for label in tqdm.tqdm(labels, desc='semantic'):
         instance_point = points[points[:, 3] == label]
+        # 限制点数在1w以内
+        origin_num = instance_point.shape[0]
+        if origin_num > POINTS_LINIT:
+            ds_rate = POINTS_LINIT / origin_num
+            instance_point = tool.ds_point_ratio(instance_point, ds_rate)
         instance_size = instance_point.shape[0]
         clusters = dbscan.fit_predict(instance_point)
         # 筛一遍实例，把太小的给去掉
@@ -200,20 +208,3 @@ if __name__ == "__main__":
                 continue
             single_ins_pt = instance_point[clusters == ins]
             np.save(os.path.join(out_path, name, str(ins_index) + '.npy'), single_ins_pt[:, :3])
-
-            pcd = o3d.geometry.PointCloud()
-            pcd.points = o3d.utility.Vector3dVector(single_ins_pt[:, :3])
-            del single_ins_pt
-            # 估计法线
-            pcd.estimate_normals(search_param=o3d.geometry.KDTreeSearchParamHybrid(radius=RADIUS_NORMAL, max_nn=NN_NUM_NORMAL))
-            pcd.orient_normals_consistent_tangent_plane(k=NN_NUM_NORMAL2)
-
-            mesh, densities = o3d.geometry.TriangleMesh.create_from_point_cloud_poisson(pcd, depth=TREE_DEPTH, n_threads=WORKER_NUM)
-            vertices = mesh.vertices
-            vertices_numpy = np.asarray(vertices)
-            triangles_numpy = np.asarray(mesh.triangles)
-            np.save(os.path.join(out_path, name, str(ins_index) +  '_vertices.npy'), vertices_numpy)
-            np.save(os.path.join(out_path, name, str(ins_index) +  '_triangles.npy'), triangles_numpy)
-            del pcd
-            del vertices_numpy
-            del triangles_numpy

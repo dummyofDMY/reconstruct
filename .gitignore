@@ -4,3 +4,4 @@
 /.vscode
 /ultralytics
 /weight
+/segment_anything
