@@ -30,6 +30,10 @@ ROOT = os.path.dirname(__file__)
 def get_segmatic_cloud(model:YOLO, image:np.ndarray, depth:np.ndarray, F:np.ndarray, T:np.ndarray):
     
     results = model.predict(image, verbose=False)
+    # yolo_res = results[0].plot()
+    # cv2.imshow('yolo result', yolo_res)
+    # cv2.waitKey(0)
+
     masks = results[0].masks.data
     xyxy = results[0].boxes.xyxy.cpu().numpy().reshape(-1)
     xyxy = [int(num) for num in xyxy]
@@ -59,6 +63,7 @@ def get_segmatic_cloud(model:YOLO, image:np.ndarray, depth:np.ndarray, F:np.ndar
     for mask_index in range(resized_masks.shape[0]):
         # 对分割边缘做细致处理
         mask = resized_masks[mask_index, :, :]
+        cv2.imshow('origin mask', (mask * 255).astype(np.uint8))
 
         # 提取掩模区域及其对应的图像区域
         now_xyxy = xyxy[mask_index]
@@ -72,7 +77,7 @@ def get_segmatic_cloud(model:YOLO, image:np.ndarray, depth:np.ndarray, F:np.ndar
         abs_grad_y = np.abs(grad_y)
         grad = abs_grad_x + abs_grad_y
         grad_mask = grad > GRED_TH
-        # cv2.imshow('grad_mask', (grad_mask * 255).astype(np.uint8))
+        cv2.imshow('grad_mask', (grad_mask * 255).astype(np.uint8))
         refined_mask_roi = mask_roi & ~grad_mask
 
         # 形态学操作，腐蚀掉小边
@@ -80,14 +85,14 @@ def get_segmatic_cloud(model:YOLO, image:np.ndarray, depth:np.ndarray, F:np.ndar
         image[now_xyxy[1]:now_xyxy[3], now_xyxy[0]:now_xyxy[2]] = \
         cv2.bitwise_and(image[now_xyxy[1]:now_xyxy[3], now_xyxy[0]:now_xyxy[2]],
                         image[now_xyxy[1]:now_xyxy[3], now_xyxy[0]:now_xyxy[2]], mask=refined_mask_roi)
-        # cv2.imshow('RGB', image)
-        # cv2.imshow('origin', refined_mask_roi)
+        cv2.imshow('RGB', image)
+        cv2.imshow('origin', refined_mask_roi)
         kernel = np.ones((3,3), np.uint8)
         refined_mask_roi = cv2.morphologyEx(refined_mask_roi, cv2.MORPH_OPEN, kernel, iterations=4)
-        # refined_mask_roi = cv2.erode(refined_mask_roi, kernel, iterations=3)
-        # refined_mask_roi = cv2.dilate(refined_mask_roi, kernel, iterations=1)
-        # cv2.imshow('refined', refined_mask_roi)
-        # cv2.waitKey(0)
+        refined_mask_roi = cv2.erode(refined_mask_roi, kernel, iterations=3)
+        refined_mask_roi = cv2.dilate(refined_mask_roi, kernel, iterations=1)
+        cv2.imshow('refined', refined_mask_roi)
+        cv2.waitKey(0)
 
 
         depth_roi = np.zeros_like(depth, dtype=np.float32)

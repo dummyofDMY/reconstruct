@@ -153,7 +153,7 @@ def image2cloud(dp_im:np.ndarray, cl_im:np.ndarray, F:np.ndarray, T:np.ndarray):
 
     return world_coordinate, cl_stack
 
-def visualize(points, labels=None):
+def visualize(points, labels=None, with_axis=True):
 
     def create_axis(length=10):
         points = [[0, 0, 0], [length, 0, 0], [0, length, 0], [0, 0, length]]
@@ -187,20 +187,32 @@ def visualize(points, labels=None):
             spheres.append(sphere)
         return spheres
 
-    # 创建并显示
-    axis = create_axis(length=5)
-    ticks = create_sphere_ticks(length=5, step=1, radius=0.1)
+    if with_axis:
+        # 创建并显示
+        axis = create_axis(length=100)
+        ticks = create_sphere_ticks(length=5, step=1, radius=0.1)
 
-    pcd = o3d.geometry.PointCloud()
-    pcd.points = o3d.utility.Vector3dVector(points)
-    if not labels is None:
-        color_map = np.random.rand(points.shape[0], 3)
-        colors = np.zeros((len(labels), 3))
-        unique_ids = np.unique(labels)
-        for i, id in enumerate(unique_ids):
-            colors[labels.reshape(-1) == id] = color_map[i]
-        pcd.colors = o3d.utility.Vector3dVector(colors)
-    o3d.visualization.draw_geometries([pcd] + [axis] + ticks, window_name="3D Axes with Ticks")
+        pcd = o3d.geometry.PointCloud()
+        pcd.points = o3d.utility.Vector3dVector(points)
+        if not labels is None:
+            color_map = np.random.rand(points.shape[0], 3)
+            colors = np.zeros((len(labels), 3))
+            unique_ids = np.unique(labels)
+            for i, id in enumerate(unique_ids):
+                colors[labels.reshape(-1) == id] = color_map[i]
+            pcd.colors = o3d.utility.Vector3dVector(colors)
+        o3d.visualization.draw_geometries([pcd] + [axis] + ticks, window_name="3D Axes with Ticks")
+    else:
+        pcd = o3d.geometry.PointCloud()
+        pcd.points = o3d.utility.Vector3dVector(points)
+        if not labels is None:
+            color_map = np.random.rand(points.shape[0], 3)
+            colors = np.zeros((len(labels), 3))
+            unique_ids = np.unique(labels)
+            for i, id in enumerate(unique_ids):
+                colors[labels.reshape(-1) == id] = color_map[i]
+            pcd.colors = o3d.utility.Vector3dVector(colors)
+        o3d.visualization.draw_geometries([pcd], window_name="3D Axes")
 
 def ds_point_ratio(points, ratio, color=None):
     """
@@ -231,56 +243,8 @@ def ds_point_ratio(points, ratio, color=None):
             return points, color
         else:
             return points
-    
-def visualize(points, labels=None):
-    def create_axis(length=10):
-        points = [[0, 0, 0], [length, 0, 0], [0, length, 0], [0, 0, length]]
-        lines = [[0, 1], [0, 2], [0, 3]]
-        colors = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
-        line_set = o3d.geometry.LineSet()
-        line_set.points = o3d.utility.Vector3dVector(points)
-        line_set.lines = o3d.utility.Vector2iVector(lines)
-        line_set.colors = o3d.utility.Vector3dVector(colors)
-        return line_set
 
-    def create_sphere_ticks(length=10, step=1, radius=0.05):
-        spheres = []
-        # X轴刻度
-        for x in range(1, length + 1, step):
-            sphere = o3d.geometry.TriangleMesh.create_sphere(radius=radius)
-            sphere.translate([x, 0, 0])
-            sphere.paint_uniform_color([1, 1, 0])  # 黄色
-            spheres.append(sphere)
-        # Y轴刻度
-        for y in range(1, length + 1, step):
-            sphere = o3d.geometry.TriangleMesh.create_sphere(radius=radius)
-            sphere.translate([0, y, 0])
-            sphere.paint_uniform_color([1, 1, 0])
-            spheres.append(sphere)
-        # Z轴刻度
-        for z in range(1, length + 1, step):
-            sphere = o3d.geometry.TriangleMesh.create_sphere(radius=radius)
-            sphere.translate([0, 0, z])
-            sphere.paint_uniform_color([1, 1, 0])
-            spheres.append(sphere)
-        return spheres
-
-    # 创建并显示
-    axis = create_axis(length=5)
-    ticks = create_sphere_ticks(length=5, step=1, radius=0.1)
-
-    pcd = o3d.geometry.PointCloud()
-    pcd.points = o3d.utility.Vector3dVector(points)
-    if not labels is None:
-        color_map = np.random.rand(points.shape[0], 3)
-        colors = np.zeros((len(labels), 3))
-        unique_ids = np.unique(labels)
-        for i, id in enumerate(unique_ids):
-            colors[labels.reshape(-1) == id] = color_map[i]
-        pcd.colors = o3d.utility.Vector3dVector(colors)
-    o3d.visualization.draw_geometries([pcd] + [axis] + ticks, window_name="3D Axes with Ticks")
-
-def visualize_with_color(points, colors):
+def visualize_with_color(points, colors, with_axis=True):
     """
     可视化点云
     points: N×3数组，XYZ坐标
@@ -331,12 +295,19 @@ def visualize_with_color(points, colors):
     #                                   height=600,
     #                                   point_show_normal=False)
 
-    # 创建并显示
-    axis = create_axis(length=5)
-    ticks = create_sphere_ticks(length=5, step=1, radius=0.1)
-    
-    o3d.visualization.draw_geometries([pcd] + [axis] + ticks,
-                                      window_name="Open3D Point Cloud",
-                                      width=800,
-                                      height=600,
-                                      point_show_normal=False)
+    if with_axis:
+        # 创建并显示
+        axis = create_axis(length=5)
+        ticks = create_sphere_ticks(length=5, step=1, radius=0.1)
+        
+        o3d.visualization.draw_geometries([pcd] + [axis] + ticks,
+                                        window_name="Open3D Point Cloud",
+                                        width=800,
+                                        height=600,
+                                        point_show_normal=False)
+    else:     
+        o3d.visualization.draw_geometries([pcd],
+                                        window_name="Open3D Point Cloud",
+                                        width=800,
+                                        height=600,
+                                        point_show_normal=False)
