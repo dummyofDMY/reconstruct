@@ -82,7 +82,13 @@ if __name__ == '__main__':
 
     out_dir = os.path.join(ROOT, 'output', 'sds')
     depth_image = np.astype(depth_image / png_depth_scale * 1000, np.uint16)
-    imageio.imwrite(os.path.join(out_dir, '00000.png'), np.squeeze(depth_image))
+
+    # 裁剪到640x480
+    anchor = np.array([(1200 - 640) / 2, (680 - 480) / 2], dtype=np.uint32)
+    depth_crop = depth_image[anchor[1]:anchor[1] + 480, anchor[0]:anchor[0] + 640].copy()
+    cv2.imshow('crop', np.astype(depth_crop / 1e3 * 50, np.uint8))
+    cv2.waitKey(0)
+    imageio.imwrite(os.path.join(out_dir, '00000.png'), np.squeeze(depth_crop))
 
     # 获取掩模
     # YOLO预测box
@@ -107,7 +113,7 @@ if __name__ == '__main__':
     # cv2.waitKey(0)
     xyxy = results[0].boxes.xyxy.cpu()
     classes = results[0].boxes.cls.int().cpu().numpy()  # [mask_index].item()
-    target_idx = np.where(classes == 0)[0][1]
+    target_idx = np.where(classes == 3)[0][0]
     xyxy = xyxy[target_idx]
 
     # 嵌入图片embedding
@@ -137,7 +143,8 @@ if __name__ == '__main__':
 
     depth_seg = np.zeros_like(depth_image, np.uint16)
     depth_seg[mask] = depth_image[mask]
-    imageio.imwrite(os.path.join(out_dir, '00000_segmented.png'), np.squeeze(depth_seg))
+    depth_seg_crop = depth_seg[anchor[1]:anchor[1] + 480, anchor[0]:anchor[0] + 640].copy()
+    imageio.imwrite(os.path.join(out_dir, '00000_segmented.png'), np.squeeze(depth_seg_crop))
 
     point_cloud_m = tool.depth2cloud(depth_image, F, T, mask)
     tool.visualize(point_cloud_m)
